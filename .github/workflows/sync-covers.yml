@@ -1,0 +1,43 @@
+name: Sync missing covers
+
+on:
+  schedule:
+    - cron: "17 20 * * *"   # every day at 03:17 Vietnam time
+  workflow_dispatch:         # "Run workflow" button (works from the GitHub app)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-covers
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install --quiet pillow
+
+      - name: Download missing covers
+        run: python scripts/sync_covers.py
+
+      - name: Commit new covers
+        run: |
+          git add covers
+          if git diff --cached --quiet; then
+            echo "No new covers."
+            exit 0
+          fi
+          n=$(git diff --cached --name-only | wc -l)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git commit -m "add $n missing cover(s)"
+          git push
